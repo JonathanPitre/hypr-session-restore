@@ -63,11 +63,12 @@ pub fn translate_dispatch(args: &str) -> Result<String> {
                 lua_quote(&selector)
             ))
         }
-        // Confirmed: hl.dsp.window.move({ window = .., workspace = ".." })
+        // Confirmed: hl.dsp.window.move({ window = .., workspace = "..", follow = false }).
+        // Without `follow = false`, moving the focused window switches to its workspace.
         "movetoworkspacesilent" => {
             let (ws, selector) = split_leading_arg_and_address(rest)?;
             Ok(format!(
-                "hl.dsp.window.move({{ window = {}, workspace = {} }})",
+                "hl.dsp.window.move({{ window = {}, workspace = {}, follow = false }})",
                 lua_quote(&selector),
                 lua_quote(ws)
             ))
@@ -220,7 +221,7 @@ mod tests {
     fn movetoworkspacesilent() {
         assert_eq!(
             translate_dispatch("movetoworkspacesilent 4,address:0xabc123").unwrap(),
-            r#"hl.dsp.window.move({ window = "address:0xabc123", workspace = "4" })"#
+            r#"hl.dsp.window.move({ window = "address:0xabc123", workspace = "4", follow = false })"#
         );
     }
 

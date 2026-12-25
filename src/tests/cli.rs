@@ -323,6 +323,53 @@ mod tests {
     }
 
     #[test]
+    fn cli_restore_class_filters_the_dry_run_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        let session_dir = dir.path().join("sessions");
+        std::fs::create_dir_all(&session_dir).unwrap();
+        std::fs::write(
+            session_dir.join("work.toml"),
+            "[session]\nname = \"work\"\ntimestamp = 1700000000\n\n[[window]]\napp_id = \"com.t3tools.T3Code\"\nlaunch_cmd = \"t3code\"\nworkspace = \"3\"\n\n[[window]]\napp_id = \"foot\"\nlaunch_cmd = \"foot\"\nworkspace = \"1\"\n",
+        )
+        .unwrap();
+        let config_path = dir.path().join("test.toml");
+        std::fs::write(
+            &config_path,
+            format!(
+                "[general]\nsession_dir = \"{}\"\nnotify = false\n",
+                dir.path().to_string_lossy()
+            ),
+        )
+        .unwrap();
+        let restore = |class: &str| {
+            cargo_bin()
+                .args(["--config", config_path.to_str().unwrap(), "restore"])
+                .args(["work", "--dry-run", "--class", class])
+                .output()
+                .unwrap()
+        };
+
+        let matching = restore(r"^com\.t3tools\.T3Code$");
+        assert!(matching.status.success());
+        assert_eq!(
+            String::from_utf8(matching.stdout).unwrap(),
+            "exec [workspace 3 silent] t3code\n"
+        );
+
+        let unmatched = restore("^t3code$");
+        assert_eq!(unmatched.status.code(), Some(1));
+        assert_eq!(unmatched.stdout, b"");
+        assert!(
+            String::from_utf8_lossy(&unmatched.stderr)
+                .contains("no window in session 'work' has a class matching '^t3code$'")
+        );
+
+        let invalid = restore("(");
+        assert_eq!(invalid.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("regex parse error"));
+    }
+
+    #[test]
     fn cli_status_json_parses_when_hyprland_is_down() {
         let dir = tempfile::tempdir().unwrap();
         let session_dir = dir.path().join("sessions");

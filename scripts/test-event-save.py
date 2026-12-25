@@ -86,6 +86,8 @@ class FakeHypr:
         self.requests.append(command)
         if command == "j/clients":
             response = json.dumps(self.clients) if self.ipc_failure != "clients" else "invalid"
+        elif command == "getoption general:layout":
+            response = "str: dwindle"
         elif command == "j/monitors":
             response = '[{"id":0,"name":"TEST"}]' if self.ipc_failure != "monitors" else "invalid"
         else:
@@ -401,6 +403,46 @@ async def manual_partial_restore(binary, root):
         await h.stop()
 
 
+async def manual_class_restore(binary, root):
+    app = "com.t3tools.T3Code"
+    saved = [
+        {**client("0x1", app), "saved_workspace": "3"},
+        {**client("0x2", "other"), "saved_workspace": "3"},
+        {**client("0x3", app), "saved_workspace": "4"},
+    ]
+    live = [client("0x11", app), client("0x13", app),
+            {**client("0x12", "other"), "workspace": {"id": 3, "name": "3"}}]
+    async with harness(binary, root, live, seed=saved) as h:
+        config = h.config.read_text().replace("= false\nrestore_geometry = false", "= true\nrestore_geometry = true")
+        h.config.write_text(config)
+        text = h.snapshot.read_text()
+        h.snapshot.write_text(text.replace(
+            "floating = false\nfullscreen = false\n",
+            "floating = true\nfullscreen = true\nposition = [30, 40]\nsize = [700, 500]\n",
+            1,
+        ))
+        process = await asyncio.create_subprocess_exec(
+            str(binary), "--config", str(h.config), "restore", "--class", r"^com\.t3tools\.T3Code$",
+            env=h.env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await process.communicate()
+        assert process.returncode == 0, stderr.decode()
+        assert "Restored 2/2 apps" in stdout.decode(), stdout.decode()
+        dispatches = [r.removeprefix("dispatch ") for r in h.requests if r.startswith("dispatch ")]
+        placed = [
+            "movetoworkspacesilent 3,address:0x11",
+            "setfloating address:0x11",
+            "resizewindowpixel exact 700 500,address:0x11",
+            "movewindowpixel exact 30 40,address:0x11",
+            "fullscreen 0,address:0x11",
+            "movetoworkspacesilent 4,address:0x13",
+        ]
+        # Workspace 3 also holds another app's window, so only workspace 4 is bound.
+        bind = "moveworkspacetomonitor 4 TEST"
+        assert dispatches == [bind, *placed, bind], dispatches
+        await h.stop()
+
+
 async def manual_control_output(binary, root):
     async with harness(binary, root, [], seed=control_saved_clients(), notify=True) as h:
         process = await asyncio.create_subprocess_exec(
@@ -578,7 +620,7 @@ async def main():
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else "target/debug/hypr-persist").resolve()
     cases = [duplicate_daemon, normal_events, reduced_events, startup_closes, startup_partial,
              startup_periodic, startup_explicit, ipc_errors, restored_burst,
-             manual_partial_restore, manual_control_output, auto_partial_restore,
+             manual_partial_restore, manual_class_restore, manual_control_output, auto_partial_restore,
              auto_all_invalid_restore, auto_control_output,
              pending_open_absent, pending_open_query_error, pending_open_geometry,
              pending_open_closed, pending_open_refresh_errors, startup_filtered_helper,

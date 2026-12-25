@@ -41,6 +41,8 @@ hypr-persist save [name]         # snapshot current session (unnamed saves the p
 hypr-persist restore [name]      # restore the named session, or the pin, or the newest
 hypr-persist restore [name] --dry-run
                                  # print the launch plan; no compositor, stamp, or notification
+hypr-persist restore [name] --class <regex>
+                                 # restore only saved windows whose class matches
 hypr-persist pin [name]          # pin a session; omit the name to print the current pin
 hypr-persist pin --clear         # clear the pin
 hypr-persist list                # list saved sessions; the pinned row is marked with *
@@ -98,6 +100,21 @@ dwindle {
 
 Unsupported layouts fall back to simple restore: windows land on the correct workspaces but use Hyprland's default placement.
 
+
+### Restoring one app
+
+`restore --class <regex>` places only the saved windows whose class matches. A window that is already open moves to its saved workspace, and a missing one is launched. Floating position and size, and fullscreen, are restored too. Your current workspace stays in view, and other apps' windows are not moved or relaunched, though tiled neighbors resize to make room.
+
+The regex matches anywhere in the class, so anchor it to match the whole name. An invalid regex exits with status 2, and one that matches no saved window exits with status 1. Neither changes anything.
+
+### Omarchy Power Hub
+
+[Omarchy Power Hub](https://github.com/JonathanPitre/omarchy-power-hub) can restart T3 Code after an update. Its Session Restore option appears when `hypr-persist` is on your `PATH` and supports `--class`. Power Hub saves the session before T3 Code quits, then puts T3 Code's windows back:
+
+```sh
+hypr-persist save power-hub-t3
+hypr-persist restore power-hub-t3 --class '^com\.t3tools\.T3Code$'
+```
 
 ## Session files
 
