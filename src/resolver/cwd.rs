@@ -82,22 +82,22 @@ mod tests {
     #[test]
     fn own_process_has_no_shell_child() {
         let pid = i64::from(std::process::id());
-        assert!(resolve_all_shell_cwds(pid).is_empty());
+        assert_eq!(resolve_all_shell_cwds(pid), [""; 0]);
     }
 
     #[test]
     fn negative_pid_returns_empty() {
-        assert!(resolve_all_shell_cwds(-1).is_empty());
+        assert_eq!(resolve_all_shell_cwds(-1), [""; 0]);
     }
 
     #[test]
     fn zero_pid_returns_empty() {
-        assert!(resolve_all_shell_cwds(0).is_empty());
+        assert_eq!(resolve_all_shell_cwds(0), [""; 0]);
     }
 
     #[test]
     fn nonexistent_pid_returns_empty() {
-        assert!(resolve_all_shell_cwds(999_999_999).is_empty());
+        assert_eq!(resolve_all_shell_cwds(999_999_999), [""; 0]);
     }
 
     #[test]
@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn known_shells_list_is_nonempty() {
-        assert!(!KNOWN_SHELLS.is_empty());
+        assert_ne!(KNOWN_SHELLS, [""; 0]);
     }
 
     #[test]

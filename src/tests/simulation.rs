@@ -81,8 +81,7 @@ mod tests {
 
             let launch_cmd = desktop_index
                 .lookup(&client.class)
-                .map(|e| e.exec.clone())
-                .unwrap_or_default();
+                .map_or_default(|e| e.exec.clone());
 
             state.add(TrackedWindow {
                 address: client.address.clone(),
