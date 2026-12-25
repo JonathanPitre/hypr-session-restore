@@ -10,7 +10,7 @@ after logout/reboot. Binary crate only — no `lib.rs`; everything is private to
 `mod` declarations (`config`, `core`, `ipc`, `models`, `resolver`, `tests`).
 
 Originally forked from `IraSkyx/hyprresume`, substantially reworked. Rust 2024 edition,
-toolchain pinned to 1.94 (`rust-toolchain.toml`).
+toolchain pinned in `rust-toolchain.toml`, the only place the version is written.
 
 ## Build, lint, test
 
