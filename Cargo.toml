@@ -18,7 +18,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 signal-hook = "0.4"
 signal-hook-tokio = { version = "0.4", features = ["futures-v0_3"] }
-dirs = "6.0"
+dirs = "7.0"
 regex = "1.12"
 chrono = { version = "0.4", features = ["serde"] }
 anyhow = "1.0"
@@ -36,4 +36,4 @@ strip = true
 opt-level = 3
 
 [dev-dependencies]
-tempfile = "3.26.0"
+tempfile = "3.27.0"

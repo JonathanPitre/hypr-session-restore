@@ -5135,7 +5135,7 @@ mod tests {
             .unwrap();
 
         assert!(adopted, "expected the racing-live window to be adopted");
-        assert!(active_rules.is_empty());
+        assert_eq!(active_rules, [""; 0]);
         assert!(pending.is_empty());
 
         let commands = log.lock().await;

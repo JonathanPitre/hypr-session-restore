@@ -228,7 +228,7 @@ impl SnapshotEngine {
             });
         }
 
-        sessions.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        sessions.sort_by_key(|session| std::cmp::Reverse(session.timestamp));
         Ok(sessions)
     }
 
@@ -254,9 +254,7 @@ impl SnapshotEngine {
     }
 
     pub fn exists(&self, name: &str) -> bool {
-        sanitize_session_name(name)
-            .ok()
-            .is_some_and(|name| self.dir.exists_regular(&session_leaf(name)))
+        sanitize_session_name(name).is_ok_and(|name| self.dir.exists_regular(&session_leaf(name)))
     }
 
     pub fn session_dir(&self) -> &Path {

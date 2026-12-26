@@ -200,7 +200,7 @@ mod tests {
         let refs = vec![&a];
         let plan = build_workspace_plan(&refs, &[0]).unwrap();
         assert_eq!(plan.master_indices, vec![0]);
-        assert!(plan.stack_indices.is_empty());
+        assert_eq!(plan.stack_indices, [0usize; 0]);
     }
 
     #[test]

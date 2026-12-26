@@ -3,24 +3,24 @@ name: CI
 on:
   pull_request:
     paths-ignore:
-      - ".github/**"
       - ".vscode/**"
+
+permissions:
+  contents: read
 
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install mold
         run: sudo apt-get install -y mold
 
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.94"
-          components: rustfmt, clippy
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Build
         run: make build
@@ -32,7 +32,9 @@ jobs:
         run: make lint
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@nextest
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: nextest
 
       - name: Test
         run: make test

@@ -165,8 +165,8 @@ mod tests {
         assert_eq!(cfg.general.settle_delay, 10);
         assert_eq!(cfg.general.max_preexisting_windows, 3);
         assert!(cfg.general.notify);
-        assert!(!cfg.rules.exclude.is_empty());
-        assert!(cfg.rules.include.is_empty());
+        assert_ne!(cfg.rules.exclude, [""; 0]);
+        assert_eq!(cfg.rules.include, [""; 0]);
         assert!(cfg.overrides.is_empty());
     }
 

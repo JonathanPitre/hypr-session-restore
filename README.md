@@ -107,7 +107,7 @@ A regular file named `disabled` in the session state directory (or a symlink in 
 
 ## Contributing
 
-Requires Rust 1.94 (pinned in `rust-toolchain.toml`).
+Requires [rustup](https://rustup.rs), which reads the pinned Rust version from `rust-toolchain.toml`.
 
 ```sh
 git clone https://github.com/ngamber/hypr-persist.git
@@ -125,6 +125,26 @@ make format     # rustfmt
 ```
 
 The test suite runs entirely without a live Hyprland instance. It uses mock IPC sockets and simulated sessions.
+
+### Dependency updates
+
+[Renovate](https://docs.renovatebot.com) keeps Cargo crates, `Cargo.lock`, the Rust toolchain and GitHub Actions current. The rules live in `renovate.json`.
+
+- Minor, patch and digest updates go into one group on Monday mornings (Toronto time) and merge once CI passes.
+- Major updates get their own PR and wait for review.
+- Security fixes from OSV (Open Source Vulnerabilities) skip the schedule and appear on the next run, within 6 hours.
+- Every other update waits 3 days after its release.
+- The Dependency Dashboard issue lists pending updates. It needs GitHub Issues enabled on the repository.
+
+To run Renovate now, use `gh workflow run renovate.yml`.
+
+Renovate authenticates with a GitHub App used only by this repo, so a leaked key reaches nothing else. The workflow skips until the App is set up:
+
+1. Create a GitHub App with no webhook and these repository permissions:
+   - Read and write: contents, pull requests, issues, workflows, commit statuses.
+   - Read: checks, Dependabot alerts.
+2. Install it on this repository only.
+3. Store its client ID as the `RENOVATE_APP_CLIENT_ID` Actions variable and its private key as the `RENOVATE_APP_PRIVATE_KEY` Actions secret.
 
 ## License
 
