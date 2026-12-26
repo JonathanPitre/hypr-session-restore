@@ -16,7 +16,7 @@ use crate::core::quote::{
 use crate::core::state::normalize_address;
 use crate::ipc::client::HyprCtl;
 use crate::ipc::event_listener::parse_event;
-use crate::models::{HyprEvent, SessionFile, TrackedWindow, WindowEntry};
+use crate::models::{HyprClient, HyprEvent, SessionFile, TrackedWindow, WindowEntry};
 
 const WINDOW_APPEAR_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -1621,34 +1621,42 @@ impl RestoreEngine {
             )
             .await?;
 
-        let addr = match outcome {
+        let (addr, adopted) = match outcome {
             LaunchOutcome::Adopted(addr) => {
                 tracing::info!("  adopted {} (racing autostart, 0x{addr})", window.app_id);
-                return Ok(true);
+                (addr, true)
             }
-            LaunchOutcome::Opened(addr) => addr,
+            LaunchOutcome::Opened(addr) => (addr, false),
             LaunchOutcome::Deferred => return Ok(false),
         };
 
-        if self.restore_geometry {
+        if self.restore_geometry && (window.floating || window.fullscreen) {
+            // Both dispatches can toggle, so skip a state the window already has.
+            let (floating, fullscreen) = ctl
+                .get_client_by_address(&addr)
+                .await?
+                .map_or((false, false), |c| (c.floating, c.fullscreen_mode > 0));
+
             if window.floating
                 && let (Some((x, y)), Some((w, h))) = (window.position, window.size)
             {
-                ctl.dispatch(&format!("setfloating address:0x{addr}"))
-                    .await?;
+                if !floating {
+                    ctl.dispatch(&format!("setfloating address:0x{addr}"))
+                        .await?;
+                }
                 ctl.dispatch(&format!("resizewindowpixel exact {w} {h},address:0x{addr}"))
                     .await?;
                 ctl.dispatch(&format!("movewindowpixel exact {x} {y},address:0x{addr}"))
                     .await?;
             }
 
-            if window.fullscreen {
+            if window.fullscreen && !fullscreen {
                 ctl.dispatch(&format!("fullscreen 0,address:0x{addr}"))
                     .await?;
             }
         }
 
-        Ok(false)
+        Ok(adopted)
     }
 
     async fn wait_for_open_event(
@@ -1895,6 +1903,23 @@ async fn apply_late_window(
             ctl.dispatch(&format!("fullscreen 0,address:0x{address}"))
                 .await,
         );
+    }
+}
+
+/// Drop the saved monitor of windows whose workspace also holds live windows
+/// outside `class`, so restoring them does not move that workspace.
+pub fn unbind_shared_workspaces(
+    session: &mut SessionFile,
+    clients: &[HyprClient],
+    class: &regex::Regex,
+) {
+    for window in &mut session.windows {
+        if clients
+            .iter()
+            .any(|c| c.workspace.name == window.workspace && !class.is_match(&c.class))
+        {
+            window.monitor = None;
+        }
     }
 }
 

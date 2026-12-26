@@ -48,6 +48,9 @@ enum Command {
         /// Print the launch plan without connecting to Hyprland
         #[arg(long)]
         dry_run: bool,
+        /// Restore only saved windows whose class matches this regex
+        #[arg(long, value_name = "REGEX")]
+        class: Option<regex::Regex>,
     },
     /// List saved sessions
     List,
@@ -120,8 +123,12 @@ async fn main() -> Result<()> {
             cmd_save(&cfg, name.as_deref()).await?;
         }
 
-        Some(Command::Restore { name, dry_run }) => {
-            cmd_restore(&cfg, name.as_deref(), dry_run).await?;
+        Some(Command::Restore {
+            name,
+            dry_run,
+            class,
+        }) => {
+            cmd_restore(&cfg, name.as_deref(), dry_run, class.as_ref()).await?;
         }
 
         Some(Command::List) => {
@@ -190,10 +197,21 @@ async fn cmd_save(cfg: &config::Config, name: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-async fn cmd_restore(cfg: &config::Config, name: Option<&str>, dry_run: bool) -> Result<()> {
+async fn cmd_restore(
+    cfg: &config::Config,
+    name: Option<&str>,
+    dry_run: bool,
+    class: Option<&regex::Regex>,
+) -> Result<()> {
     let snapshot = core::snapshot::SnapshotEngine::open(cfg, dry_run)?;
     let name = snapshot.resolve_restore_target(name)?;
-    let session = snapshot.load(&name)?;
+    let mut session = snapshot.load(&name)?;
+    if let Some(class) = class {
+        session.windows.retain(|w| class.is_match(&w.app_id));
+        if session.windows.is_empty() {
+            bail!("no window in session '{name}' has a class matching '{class}'");
+        }
+    }
     if dry_run {
         for line in core::restore::plan_restore(&session)? {
             println!("{line}");
@@ -201,10 +219,17 @@ async fn cmd_restore(cfg: &config::Config, name: Option<&str>, dry_run: bool) ->
         return Ok(());
     }
     let ctl = ipc::client::HyprCtl::from_env()?;
-    let engine =
-        core::restore::RestoreEngine::new(cfg.general.restore_geometry, cfg.general.restore_layout);
-    // No live-window inventory here: this is a one-shot manual restore with
-    // no daemon-tracked state, unlike the daemon's restore-on-start path.
+    if let Some(class) = class {
+        core::restore::unbind_shared_workspaces(&mut session, &ctl.get_clients().await?, class);
+    }
+    // Layout restore switches workspaces and changes layout settings that other
+    // windows share, so a class-filtered restore only places its own windows.
+    let engine = core::restore::RestoreEngine::new(
+        cfg.general.restore_geometry,
+        cfg.general.restore_layout && class.is_none(),
+    );
+    // An empty inventory lets restore adopt any open window of a saved class
+    // and move it. Listing one here would limit adoption to its saved workspace.
     let (report, watcher) = match engine.restore(&session, &ctl, Vec::new()).await {
         Ok(result) => result,
         Err(err) => {
